@@ -119,6 +119,8 @@ export function createGuiServer({ directory, dataDirectory }) {
       sendJson(200, routes[key](await readBody(request)));
     } catch (error) {
       if (response.headersSent) return response.destroy();
+      // 內容還沒收完就回應，這條連線不能再用，否則瀏覽器的下一個請求可能會失敗
+      if (!request.complete) response.setHeader('Connection', 'close');
       if (error instanceof RequestError) {
         return sendJson(error.status, { error: error.message, field: error.field });
       }

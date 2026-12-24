@@ -9,7 +9,7 @@ import { createGuiServer } from '../gui/server.js';
 import { parseJsonc } from '../src/config.js';
 import { monthOf } from '../src/state.js';
 
-const CONFIG = readFileSync(new URL('../config.example.jsonc', import.meta.url), 'utf8').replace(/\r\n/g, '\n').replace(/"channel": "[^"]*"/, '"channel": "tester"');
+const CONFIG = readFileSync(new URL('../config.example.jsonc', import.meta.url), 'utf8').replace(/\r\n/g, '\n').replace(/"channel": "[^"]*"/, '"channel": "tester"').replace('"dryRun": true', '"dryRun": false');
 
 function withServer(run, { config = CONFIG, blocklist = '# 說明\nbadword\n' } = {}) {
   return async () => {

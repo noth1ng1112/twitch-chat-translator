@@ -9,7 +9,7 @@ import { createReloader } from '../src/reload.js';
 import { BotState } from '../src/state.js';
 import { createBlocklist } from '../src/text.js';
 
-const CONFIG = readFileSync(new URL('../config.example.jsonc', import.meta.url), 'utf8').replace(/"channel": "[^"]*"/, '"channel": "tester"');
+const CONFIG = readFileSync(new URL('../config.example.jsonc', import.meta.url), 'utf8').replace(/"channel": "[^"]*"/, '"channel": "tester"').replace('"dryRun": true', '"dryRun": false');
 
 function setup() {
   const world = { sources: { config: CONFIG, blocklist: 'badword' }, applied: [], logs: [] };
