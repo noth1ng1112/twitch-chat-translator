@@ -26,8 +26,10 @@ export const SKIP_REASONS = {
 const count = (text, pattern) => (text.match(pattern) ?? []).length;
 
 // 這些假名常單獨出現在中文（好吃の店）或顏文字裡，不足以證明是日文。
-const WEAK_KANA = /[のノツッシヮへヘ]/g;
+const WEAK_KANA = /[のノツッシヮへヘヽヾ]/g;
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
+
+const ADJACENT_LETTERS = /\p{L}\p{M}*\p{L}/u;
 
 // 回傳 'zh'、'ja'、'en' 或 'other'。'en' 其實是「使用英文字母」，西班牙文、法文等也會算在裡面，
 // 要由翻譯服務進一步判定。
@@ -53,7 +55,7 @@ function hasStrongKana(text) {
 // 所以沒有任何兩個字母相連時不算文字。單獨的韓文字母（ㅋㅋ、ㅠㅠ）是笑聲或哭聲，也不算。
 function countForeignLetters(text) {
   const letters = text.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Lm}\u3131-\u318E]/gu, ' ');
-  return /\p{L}\p{M}*\p{L}/u.test(letters) ? count(letters, /\p{L}/gu) : 0;
+  return ADJACENT_LETTERS.test(letters) ? count(letters, /\p{L}/gu) : 0;
 }
 
 // 統一全形、半形等寫法。韓文的 ㅋㅋ、ㅠㅠ 要跳過，否則會被轉成別的字
@@ -88,7 +90,8 @@ export function createFilter(config, isBlocked) {
     if (text.startsWith('!')) return skip('command'); // 例如「@某人 !指令」
     // 清理後再查一次，避免用表情、@名稱或網址把封鎖詞隔開
     if (isBlocked(text)) return skip('blocked');
-    if (!/\p{L}/u.test(text)) return skip('empty');
+    // 沒有任何兩個字母相連，就是符號或顏文字，例如 (っ´ω`c)
+    if (!ADJACENT_LETTERS.test(text)) return skip('empty');
 
     const language = detectLanguage(text);
     if (language === 'zh') return skip('chinese');
