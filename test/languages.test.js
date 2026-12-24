@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createBot } from '../src/bot.js';
 import { parseConfig } from '../src/config.js';
-import { createFilter } from '../src/filter.js';
+import { createFilter, detectLanguage } from '../src/filter.js';
+import { identifyLanguage } from '../src/identify.js';
 import { RateLimiter } from '../src/limiter.js';
 import { BotState } from '../src/state.js';
 
@@ -92,8 +93,24 @@ test('所有外語：貼出服務判定的外語，判定是中文或不明時�
   assert.equal(narrow.sent.length, 0);
 });
 
-test('所有外語：設定換了但實際仍在用本地模型時，不把其他文字送給它', async () => {
-  const world = setup(all, 'KO', 'local');
-  await world.say('안녕하세요 반갑습니다');
-  assert.equal(world.requests, 0);
+test('所有外語：本地模型只翻支援的語言，而且會告訴它是哪一種', async () => {
+  for (const [text, config, requests] of [
+    ['안녕하세요 반갑습니다', all, 1], ['Hola, me encanta tu stream', all, 1], ['hello everyone here', all, 1],
+    ['שלום לכולם חברים', all, 0], ['hyvää iltaa kaikille', all, 0],
+    ['Hola, me encanta tu stream', { ...all, languages: 'en-ja' }, 0], ['hello everyone here', { ...all, languages: 'en-ja' }, 1],
+  ]) {
+    const world = setup(config, 'EN', 'local');
+    await world.say(text);
+    assert.equal(world.requests, requests, `${text} ${config.languages}`);
+  }
+});
+
+test('猜測語言：認得常見的句子，遊戲用語仍當成英文', () => {
+  const identify = (text) => identifyLanguage(text, detectLanguage(text));
+  for (const [text, expected] of [
+    ['bang, main game horor lagi dong', 'id'], ['bang on, great shot', 'en'], ['main character energy', 'en'], ['gg ez', 'en'],
+    ['jajaja casi te mueres', 'es'], ['cheguei agora, o que eu perdi?', 'pt'], ['mdr il a encore raté', 'fr'],
+    ['Das war knapp!', 'de'], ['che ridere', 'it'], ['chơi hay quá', 'vi'], ['как дела', 'ru'], ['ระวังข้างหลัง', 'th'],
+    ['انتبه خلفك', 'ar'], ['오늘 재밌다', 'ko'], ['貴方遊戯上手', 'ja'], ['hyvää iltaa kaikille', null],
+  ]) assert.equal(identify(text), expected, text);
 });

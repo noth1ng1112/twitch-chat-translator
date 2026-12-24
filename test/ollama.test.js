@@ -30,12 +30,13 @@ test('本地模型：TranslateGemma 使用規定的格式，其他模型關閉�
   assert.match(messages.at(-1).content, /只輸出譯文：\nこんにちは$/);
 });
 
-test('本地模型：不確定語言時用各國語言的示範，英文和日文的指示不變', async () => {
+test('本地模型：其他語言會寫明是哪一種並附上示範，英文和日文的指示不變', async () => {
   const { seen, ollama } = setup(answer('你好'), 'qwen3.5:9b');
-  for (const language of ['any', 'en', 'ja']) await ollama.translate('Hola', language);
-  const [any, en, ja] = seen.map(({ body }) => JSON.stringify(body.messages));
-  assert.match(any, /¿puedes/);
-  assert.ok(!en.includes('¿puedes') && !ja.includes('¿puedes'));
+  for (const language of ['es', 'en', 'ja']) await ollama.translate('Hola', language);
+  const [es, en, ja] = seen.map(({ body }) => JSON.stringify(body.messages));
+  assert.match(es, /這則西班牙文留言.*¿puedes/s);
+  assert.match(es, /其他語言的補充/);
+  for (const messages of [en, ja]) assert.ok(!/¿puedes|其他語言的補充|西班牙文/.test(messages));
 });
 
 test('本地模型：沒說完、空白或看不懂的回應都不採用', async () => {

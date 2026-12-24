@@ -128,7 +128,9 @@ test('網頁：試打使用尚未儲存的設定與封鎖詞', withServer(async 
   assert.equal((await attempt('hello my friend', { minCharsEnglish: 100 })).reason, '字數太少');
   assert.equal((await attempt('안녕하세요 반갑습니다')).reason, '不是英文或日文');
   assert.equal((await attempt('안녕하세요 반갑습니다', { languages: 'all' })).language, 'other');
-  assert.equal((await attempt('안녕하세요 반갑습니다', { languages: 'all', provider: 'local' })).translate, false);
+  assert.equal((await attempt('안녕하세요 반갑습니다', { languages: 'all', provider: 'local' })).translate, true);
+  assert.match((await attempt('שלום לכולם חברים', { languages: 'all', provider: 'local' })).reason, /本地模型不支援/);
+  assert.match((await attempt('hola, me encanta tu stream', { provider: 'local' })).reason, /本地模型不支援/);
   assert.equal((await attempt('hello badword friend')).reason, '命中封鎖詞');
   assert.equal((await attempt('hello badword friend', {}, '')).translate, true);
   assert.equal((await attempt('  ')).status, 400);

@@ -1,5 +1,6 @@
 // 處理每一則聊天訊息：管理指令、過濾、限速、翻譯、貼出。
 import { SKIP_REASONS } from './filter.js';
+import { isLocalLanguage } from './languages.js';
 import { limitFrom } from './translators.js';
 import { cleanTranslation, formatOutput } from './output.js';
 import { collapseSpaces, removeInvisible } from './text.js';
@@ -133,8 +134,7 @@ export function createBot({
     if (text === lastSource) return skip('repeated');
     const limited = limiter.check(event.chatter_user_id);
     if (limited) return skip(limited);
-    // 本地模型目前只支援英文和日文。換服務失敗時，實際使用的可能和設定不同，所以再查一次
-    if (decision.language === 'other' && translator.id === 'local') return skip('other');
+    if (translator.id === 'local' && !isLocalLanguage(decision.identified, config.languages)) return skip('unsupported');
     const service = translator; // 等待翻譯時可能換成別家，所以先記住是誰翻的
     const condition = conditionOf(service.id);
     if (now() < condition.restUntil) return skip('resting');
@@ -149,7 +149,7 @@ export function createBot({
 
     let result;
     try {
-      result = await service.translate(text, decision.language, decision.kanjiOnly);
+      result = await service.translate(text, decision.identified, decision.kanjiOnly);
     } catch (error) {
       if (error instanceof TranslateError) return handleTranslateError(error, service);
       throw error;

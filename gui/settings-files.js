@@ -17,7 +17,7 @@ const FIELDS = [
 // 舊的設定檔可能沒有這些項目，第一次存檔時會連同說明補上
 const ADDABLE = {
   provider: '使用哪一家翻譯服務："deepl"、"azure"、"google" 或 "local"（自己電腦上的模型，不用金鑰）',
-  languages: '要翻譯的語言："en-ja" 只翻英文和日文，"all" 翻中文以外的所有語言（本地模型目前仍只翻英文和日文）',
+  languages: '要翻譯的語言："en-ja" 只翻英文和日文，"all" 翻中文以外的所有語言（本地模型只支援其中一部分）',
   azureMonthlyCharLimit: 'Azure 每月最多用幾個字元。免費方案是每月 2000000，請留一些空間',
   googleMonthlyCharLimit: 'Google 每月最多用幾個字元。每月前 500000 免費，超過會直接收費，請不要設超過',
 };

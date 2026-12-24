@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { parseBlocklist, SETTINGS_DIR } from '../src/config.js';
 import { createFilter, SKIP_REASONS } from '../src/filter.js';
 import { DATA_DIR, readJson } from '../src/json-file.js';
+import { isLocalLanguage } from '../src/languages.js';
 import { monthOf } from '../src/state.js';
 import { createBlocklist } from '../src/text.js';
 import { SERVICE_IDS } from '../src/translators.js';
@@ -84,6 +85,9 @@ export function createGuiServer({ directory, dataDirectory }) {
       const words = parseBlocklist(typeof blocklist === 'string' ? blocklist : files.readBlocklist().text);
       const config = checkValues(values, { needsChannel: false });
       const result = createFilter(config, createBlocklist(words))({ login: 'viewer', text });
+      if (result.translate && config.provider === 'local' && !isLocalLanguage(result.identified, config.languages)) {
+        return { translate: false, reason: SKIP_REASONS.unsupported };
+      }
       return result.translate
         ? { translate: true, language: result.language, text: result.text }
         : { translate: false, reason: SKIP_REASONS[result.reason] };

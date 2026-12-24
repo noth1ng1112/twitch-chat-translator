@@ -1,4 +1,5 @@
 // 決定一則訊息要不要翻譯。全部在本機判斷，不連網，目的是節省 DeepL 額度。
+import { identifyLanguage } from './identify.js';
 import { isKanjiJapanese } from './kanji.js';
 import {
   collapseSpaces,
@@ -16,6 +17,7 @@ export const SKIP_REASONS = {
   empty: '只有表情、網址、@名稱或符號',
   chinese: '中文訊息',
   other: '不是英文或日文',
+  unsupported: '本地模型不支援，或看不出是哪一種語言',
   noise: '重複的笑聲或字母',
   short: '字數太少',
   long: '字數太多',
@@ -66,8 +68,7 @@ function textFromFragments(message) {
 export function createFilter(config, isBlocked) {
   const bots = new Set(config.ignoredBots.map((name) => name.trim().toLowerCase()));
   const emotes = new Set(config.thirdPartyEmotes.map((name) => name.trim()));
-  // 本地模型目前只支援英文和日文
-  const allLanguages = config.languages === 'all' && config.provider !== 'local';
+  const allLanguages = config.languages === 'all';
   const skip = (reason) => ({ translate: false, reason });
 
   // message: { login, text, fragments }
@@ -107,6 +108,13 @@ export function createFilter(config, isBlocked) {
       return skip('noise');
     }
     // kanjiOnly：只用漢字寫的日文。翻譯服務自己猜會猜成中文，所以要明確告訴它
-    return { translate: true, language, text, kanjiOnly: language === 'ja' && !hasStrongKana(text) };
+    // identified：猜測是哪一種語言，只有本地模型會用到
+    return {
+      translate: true,
+      language,
+      identified: identifyLanguage(text, language),
+      text,
+      kanjiOnly: language === 'ja' && !hasStrongKana(text),
+    };
   };
 }

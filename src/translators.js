@@ -47,7 +47,7 @@ const SERVICES = {
 
 export const SERVICE_IDS = Object.keys(SERVICES);
 
-// translate：(文字, 'en' 或 'ja', 是不是只用漢字寫的日文) => { text, sourceLang, billedCharacters }，sourceLang 英文是 EN、日文是 JA
+// translate：(文字, 猜測的語言代碼（只有本地模型會用）, 是不是只用漢字寫的日文) => { text, sourceLang, billedCharacters }，sourceLang 英文是 EN、日文是 JA
 // getUsage：() => { used, limit }，查不到帳號總用量的服務沒有這一項，只能靠本機紀錄
 // simplified：譯文裡的簡體字，只有本地模型會檢查
 // hooks：{ log, onState }，只有本地模型會用到

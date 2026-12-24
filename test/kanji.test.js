@@ -27,7 +27,7 @@ test('偽中国語：過濾時標示 kanjiOnly，一般日文與英文不標示'
     () => false,
   );
   const check = (text) => filter({ login: 'a', text });
-  assert.deepEqual(check('貴方遊戯上手'), { translate: true, language: 'ja', text: '貴方遊戯上手', kanjiOnly: true });
+  assert.deepEqual(check('貴方遊戯上手'), { translate: true, language: 'ja', identified: 'ja', text: '貴方遊戯上手', kanjiOnly: true });
   assert.equal(check('今日の配信').kanjiOnly, true);
   assert.equal(check('今日の配信も楽しい').kanjiOnly, false);
   assert.equal(check('hello everyone').kanjiOnly, false);
