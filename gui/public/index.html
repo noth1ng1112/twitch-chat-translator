@@ -89,6 +89,12 @@
 
     <section>
       <h2>哪些訊息要翻譯</h2>
+      <fieldset data-field="languages">
+        <legend>翻譯範圍</legend>
+        <label class="choice"><input type="radio" name="languages" value="en-ja"> 只翻英文和日文</label>
+        <label class="choice"><input type="radio" name="languages" value="all"> 所有外語（中文除外）</label>
+        <p class="hint">選「所有外語」會用掉比較多額度，聊天室的翻譯也會變多。本地模型目前仍只翻英文和日文。</p>
+      </fieldset>
       <div class="columns">
         <div class="field" data-field="minCharsEnglish">
           <label for="minCharsEnglish">英文最少字數</label>
@@ -103,7 +109,7 @@
           <input id="maxSourceChars" type="number" min="1" max="500">
         </div>
       </div>
-      <p class="hint">字數會先去掉表情、網址與 @名稱再計算。</p>
+      <p class="hint">字數會先去掉表情、網址與 @名稱再計算。選「所有外語」時，使用英文字母的語言照英文的字數，韓文、俄文、泰文等照日文的字數。</p>
       <div class="columns two">
         <div class="field" data-field="ignoredBots">
           <label for="ignoredBots">不翻譯的機器人</label>
@@ -149,7 +155,7 @@
     <p class="hint">用畫面上的設定判斷，包含還沒儲存的修改。不連網，也不花額度。</p>
     <form id="try-form" class="row">
       <label for="try-text" class="visually-hidden">要測試的句子</label>
-      <input id="try-text" type="text" maxlength="500" autocomplete="off" placeholder="輸入英文或日文">
+      <input id="try-text" type="text" maxlength="500" autocomplete="off" placeholder="輸入一句話">
       <button type="submit">測試</button>
     </form>
     <p id="try-result" role="status"></p>

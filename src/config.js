@@ -8,8 +8,11 @@ import { SERVICE_IDS } from './translators.js';
 // 這個資料夾不進 git，每台電腦各有自己的設定
 export const SETTINGS_DIR = fileURLToPath(new URL('../settings/', import.meta.url));
 
+// 要翻譯哪些語言：只有英文和日文，或中文以外的所有語言
+const LANGUAGE_SCOPES = ['en-ja', 'all'];
+
 // 後來才增加的項目。舊的設定檔沒有寫時使用這些值，所以舊檔案不用修改。
-export const DEFAULTS = { provider: 'deepl', azureMonthlyCharLimit: 1_800_000, googleMonthlyCharLimit: 400_000 };
+export const DEFAULTS = { provider: 'deepl', languages: 'en-ja', azureMonthlyCharLimit: 1_800_000, googleMonthlyCharLimit: 400_000 };
 
 const EXAMPLES = { 'config.jsonc': 'config.example.jsonc', 'blocklist.txt': 'blocklist.example.txt' };
 
@@ -74,6 +77,9 @@ export function validateConfig(input) {
   requireInteger(config, 'maxPerMinute', 1, 20);
   if (!SERVICE_IDS.includes(config.provider)) {
     throw new SetupError(`config.jsonc 的 provider 只能填 ${SERVICE_IDS.map((id) => `"${id}"`).join('、')}。`);
+  }
+  if (!LANGUAGE_SCOPES.includes(config.languages)) {
+    throw new SetupError('config.jsonc 的 languages 只能填 "en-ja" 或 "all"。');
   }
   requireInteger(config, 'monthlyCharLimit', 0, 1_000_000_000);
   requireInteger(config, 'azureMonthlyCharLimit', 0, 1_000_000_000);

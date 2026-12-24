@@ -11,11 +11,19 @@ const LOCAL_MODEL_NOTES = {
   idle: '本地模型連不上或載入失敗，目前不會翻譯。請確認 Ollama 已啟動、模型已下載，有新留言時會自動再試。',
 };
 const GOOGLE_FREE = 500_000;
+const CHOICES = ['provider', 'languages'];
 const LISTS = ['ignoredBots', 'thirdPartyEmotes'];
 const COMMANDS = { pause: 'pause', resume: 'resume', status: 'statusCommand' };
 
 let saved = null; // { version, values, form }：最後一次讀取或存檔的內容
 let blocklist = null; // { version, text }：按下顯示之後才會載入
+
+// 送出前只能從文字分辨，所以使用英文字母的語言會歸在一起
+function describeLanguage(language) {
+  if (language === 'ja') return '日文';
+  if (language === 'other') return '其他外語';
+  return readForm().languages === 'all' ? '英文，或其他使用英文字母的語言' : '英文';
+}
 
 async function api(path, body) {
   let response;
@@ -44,12 +52,12 @@ const countWords = (text) => lines(text).filter((line) => !line.startsWith('#'))
 function readForm() {
   const values = {
     channel: $('channel').value.trim(),
-    provider: document.querySelector('[name="provider"]:checked')?.value ?? null,
     dryRun: document.querySelector('[name="dryRun"]:checked')?.value === 'true',
     prefix: $('prefix').value,
     commands: Object.fromEntries(Object.entries(COMMANDS).map(([name, id]) => [name, $(id).value])),
   };
   if (!document.querySelector('[name="dryRun"]:checked')) values.dryRun = null;
+  for (const name of CHOICES) values[name] = document.querySelector(`[name="${name}"]:checked`)?.value ?? null;
   for (const id of NUMBERS) values[id] = $(id).value === '' ? null : $(id).valueAsNumber;
   for (const id of LISTS) values[id] = lines($(id).value);
   return values;
@@ -59,7 +67,9 @@ function fillForm(values) {
   $('channel').value = values.channel ?? '';
   $('prefix').value = values.prefix ?? '';
   for (const radio of document.querySelectorAll('[name="dryRun"]')) radio.checked = radio.value === String(values.dryRun);
-  for (const radio of document.querySelectorAll('[name="provider"]')) radio.checked = radio.value === values.provider;
+  for (const name of CHOICES) {
+    for (const radio of document.querySelectorAll(`[name="${name}"]`)) radio.checked = radio.value === values[name];
+  }
   for (const [name, id] of Object.entries(COMMANDS)) $(id).value = values.commands?.[name] ?? '';
   for (const id of NUMBERS) $(id).value = values[id] ?? '';
   for (const id of LISTS) $(id).value = Array.isArray(values[id]) ? values[id].join('\n') : '';
@@ -213,7 +223,7 @@ $('try-form').addEventListener('submit', async (event) => {
     show(
       output,
       result.translate
-        ? `會翻譯（${result.language === 'ja' ? '日文' : '英文'}），送出的文字：${result.text}`
+        ? `會翻譯（${describeLanguage(result.language)}），送出的文字：${result.text}`
         : `不會翻譯：${result.reason}`,
     );
   } catch (error) {

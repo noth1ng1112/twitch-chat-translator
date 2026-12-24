@@ -81,7 +81,7 @@ test('網頁：設定有錯時指出欄位，而且不寫檔', withServer(async 
   const { version, values } = await get('/api/config');
   for (const [field, value] of [
     ['cooldownSeconds', null], ['maxPerMinute', 21], ['minCharsEnglish', 1.5], ['minCharsJapanese', '4'],
-    ['maxSourceChars', 0], ['monthlyCharLimit', -1], ['azureMonthlyCharLimit', null], ['googleMonthlyCharLimit', 1.5], ['provider', 'x'], ['provider', null], ['prefix', '/ban'], ['prefix', 'a\nb'], ['channel', '中文'],
+    ['maxSourceChars', 0], ['monthlyCharLimit', -1], ['azureMonthlyCharLimit', null], ['googleMonthlyCharLimit', 1.5], ['provider', 'x'], ['provider', null], ['languages', 'x'], ['languages', null], ['prefix', '/ban'], ['prefix', 'a\nb'], ['channel', '中文'],
     ['dryRun', 'false'], ['ignoredBots', 'x'], ['thirdPartyEmotes', ['']], ['commands', { pause: '!a', resume: '!A', status: '!b' }],
   ]) {
     const result = await post('/api/config', { version, values: { ...values, [field]: value } });
@@ -90,13 +90,13 @@ test('網頁：設定有錯時指出欄位，而且不寫檔', withServer(async 
   assert.equal(file('config.jsonc'), CONFIG);
 }));
 
-const OLD_CONFIG = CONFIG.replace(/^\s*"(provider|azureMonthlyCharLimit|googleMonthlyCharLimit)".*\n/gm, '');
+const OLD_CONFIG = CONFIG.replace(/^\s*"(provider|languages|azureMonthlyCharLimit|googleMonthlyCharLimit)".*\n/gm, '');
 
 test('網頁：舊設定檔沒有翻譯服務的項目時，讀出預設值，存檔時補上', withServer(async ({ get, post, file }) => {
   assert.ok(!OLD_CONFIG.includes('"provider"'));
   const { version, values, problem } = await get('/api/config');
   assert.equal(problem, null);
-  assert.deepEqual([values.provider, values.azureMonthlyCharLimit, values.googleMonthlyCharLimit], ['deepl', 1800000, 400000]);
+  assert.deepEqual([values.provider, values.languages, values.azureMonthlyCharLimit, values.googleMonthlyCharLimit], ['deepl', 'en-ja', 1800000, 400000]);
   const result = await post('/api/config', { version, values: { ...values, provider: 'azure' } });
   assert.equal(result.status, 200);
   assert.deepEqual(parseJsonc(file('config.jsonc')), { ...parseJsonc(CONFIG), provider: 'azure' });
@@ -126,6 +126,9 @@ test('網頁：試打使用尚未儲存的設定與封鎖詞', withServer(async 
     post('/api/try', { values: { ...values, ...changes }, blocklist, text });
   assert.equal((await attempt('hello my friend')).translate, true);
   assert.equal((await attempt('hello my friend', { minCharsEnglish: 100 })).reason, '字數太少');
+  assert.equal((await attempt('안녕하세요 반갑습니다')).reason, '不是英文或日文');
+  assert.equal((await attempt('안녕하세요 반갑습니다', { languages: 'all' })).language, 'other');
+  assert.equal((await attempt('안녕하세요 반갑습니다', { languages: 'all', provider: 'local' })).translate, false);
   assert.equal((await attempt('hello badword friend')).reason, '命中封鎖詞');
   assert.equal((await attempt('hello badword friend', {}, '')).translate, true);
   assert.equal((await attempt('  ')).status, 400);

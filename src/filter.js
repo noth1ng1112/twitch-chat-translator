@@ -27,6 +27,8 @@ const count = (text, pattern) => (text.match(pattern) ?? []).length;
 const WEAK_KANA = /[のノツッシヮへヘ]/g;
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
 
+// 回傳 'zh'、'ja'、'en' 或 'other'。'en' 其實是「使用英文字母」，西班牙文、法文等也會算在裡面，
+// 要由翻譯服務進一步判定。
 export function detectLanguage(text) {
   const normalized = text.normalize('NFKC');
   if (hasStrongKana(normalized)) return 'ja';
@@ -45,6 +47,16 @@ function hasStrongKana(text) {
   return count(text.replace(WEAK_KANA, ''), KANA) > 0;
 }
 
+// 韓文、俄文、泰文等文字的字數。顏文字會借用這些字母（例：ಠ_ಠ、(´・ω・`)），
+// 所以沒有任何兩個字母相連時不算文字。單獨的韓文字母（ㅋㅋ、ㅠㅠ）是笑聲或哭聲，也不算。
+function countForeignLetters(text) {
+  const letters = text.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Lm}\u3131-\u318E]/gu, ' ');
+  return /\p{L}\p{M}*\p{L}/u.test(letters) ? count(letters, /\p{L}/gu) : 0;
+}
+
+// 統一全形、半形等寫法。韓文的 ㅋㅋ、ㅠㅠ 要跳過，否則會被轉成別的字
+const unifyWidth = (text) => text.replace(/[^\u3131-\u318E]+/g, (part) => part.normalize('NFKC'));
+
 // Twitch 會把訊息拆成片段並標示種類；只留下真正的文字。
 function textFromFragments(message) {
   if (!Array.isArray(message.fragments) || message.fragments.length === 0) return message.text;
@@ -54,6 +66,8 @@ function textFromFragments(message) {
 export function createFilter(config, isBlocked) {
   const bots = new Set(config.ignoredBots.map((name) => name.trim().toLowerCase()));
   const emotes = new Set(config.thirdPartyEmotes.map((name) => name.trim()));
+  // 本地模型目前只支援英文和日文
+  const allLanguages = config.languages === 'all' && config.provider !== 'local';
   const skip = (reason) => ({ translate: false, reason });
 
   // message: { login, text, fragments }
@@ -63,7 +77,7 @@ export function createFilter(config, isBlocked) {
     if (isBlocked(message.text)) return skip('blocked');
 
     // 去識別：移除網址、郵件、電話與 @名稱，再送去翻譯
-    let text = removeLinks(removeInvisible(textFromFragments(message).normalize('NFKC')));
+    let text = removeLinks(removeInvisible(unifyWidth(textFromFragments(message))));
     text = removeEmoji(removeMentions(removePhones(text)));
     text = collapseSpaces(text)
       .split(' ')
@@ -77,15 +91,19 @@ export function createFilter(config, isBlocked) {
 
     const language = detectLanguage(text);
     if (language === 'zh') return skip('chinese');
-    if (language === 'other') return skip('other');
+    if (language === 'other' && !allLanguages) return skip('other');
 
     const length = [...text].length;
     if (length > config.maxSourceChars) return skip('long');
-    if (length < (language === 'ja' ? config.minCharsJapanese : config.minCharsEnglish)) {
+    // 韓文、俄文等和日文共用最少字數，但只算文字，不算符號
+    const letters = language === 'other' ? countForeignLetters(text) : length;
+    if (letters === 0) return skip('empty');
+    if (letters < (language === 'en' ? config.minCharsEnglish : config.minCharsJapanese)) {
       return skip('short');
     }
-    // hahaha、wwww 這類只用到一兩種字母的訊息，翻了也沒有意義
-    if (language === 'en' && new Set(text.toLowerCase().match(/[a-z]/g)).size <= 2) {
+    // hahaha、wwww、ㅋㅋㅋㅋ 這類只用到一兩種字母的訊息，翻了也沒有意義
+    const alphabet = { en: /[a-z]/g, other: /\p{L}/gu }[language];
+    if (alphabet && new Set(text.toLowerCase().match(alphabet)).size <= 2) {
       return skip('noise');
     }
     // kanjiOnly：只用漢字寫的日文。翻譯服務自己猜會猜成中文，所以要明確告訴它

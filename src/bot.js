@@ -9,6 +9,8 @@ const REST_AFTER_ERROR_MS = 60_000;
 const REST_AFTER_QUOTA_MS = 3_600_000;
 const MODERATOR_BADGES = new Set(['moderator', 'lead_moderator']);
 const LANGUAGE_NAMES = { EN: '英文', JA: '日文' };
+// 各家對中文的代碼不同，例如 ZH、ZH-HANS、zh-Latn（拼音）、yue（粵語）、lzh（文言文）
+const CHINESE = /^(?:ZH|YUE|LZH|WUU|UND)\b/;
 
 const REASONS = {
   ...SKIP_REASONS,
@@ -19,7 +21,7 @@ const REASONS = {
   busy: '已達每分鐘上限',
   resting: '翻譯服務剛出過問題，暫停送出一段時間',
   quota: '已達本月用量上限',
-  language: '翻譯服務判定不是英文或日文',
+  language: '翻譯服務判定不是要翻譯的語言',
   same: '譯文與原文相同',
   loading: '本地模型還沒準備好',
   simplified: '譯文混到簡體字',
@@ -131,6 +133,8 @@ export function createBot({
     if (text === lastSource) return skip('repeated');
     const limited = limiter.check(event.chatter_user_id);
     if (limited) return skip(limited);
+    // 本地模型目前只支援英文和日文。換服務失敗時，實際使用的可能和設定不同，所以再查一次
+    if (decision.language === 'other' && translator.id === 'local') return skip('other');
     const service = translator; // 等待翻譯時可能換成別家，所以先記住是誰翻的
     const condition = conditionOf(service.id);
     if (now() < condition.restUntil) return skip('resting');
@@ -153,7 +157,7 @@ export function createBot({
     if (result.billedCharacters > length) state.spend(result.billedCharacters - length, service.id);
 
     const translation = cleanTranslation(result.text);
-    if (!LANGUAGE_NAMES[result.sourceLang]) return skip('language');
+    if (!isWanted(result.sourceLang)) return skip('language');
     if (state.paused) return skip('paused'); // 等待翻譯時可能被暫停
     if (isBlocked(translation)) return skip('blocked');
     if (result.simplified?.length) return skip('simplified');
@@ -166,9 +170,13 @@ export function createBot({
 
     lastTranslation = translation;
     if (await post(message, () => state.paused)) {
-      log(`[翻譯] ${LANGUAGE_NAMES[result.sourceLang]} 1 則，本月已用 ${state.describeUsage()}`);
+      log(`[翻譯] ${LANGUAGE_NAMES[result.sourceLang] ?? '其他外語'} 1 則，本月已用 ${state.describeUsage()}`);
     }
   }
+
+  // sourceLang 是翻譯服務判定的語言，判定不出來時是 null
+  const isWanted = (sourceLang) =>
+    config.languages === 'all' ? Boolean(sourceLang) && !CHINESE.test(sourceLang) : Boolean(LANGUAGE_NAMES[sourceLang]);
 
   const refreshQuotaNotice = (id) => {
     const condition = conditionOf(id);
