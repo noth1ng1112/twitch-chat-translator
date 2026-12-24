@@ -1,0 +1,100 @@
+// 機器人的設定檔。這份是範本，實際使用的是 settings/config.jsonc，請改那一份。
+// 存檔後，執行中的機器人幾秒內會自動套用（channel 要重新啟動才會更換）。
+// 也可以用設定網頁修改：http://localhost:3100
+// 規則：文字要用英文雙引號 "" 包住；每一項後面要有英文逗號。
+// 這裡不要放任何金鑰，金鑰只放在 .env。
+{
+  // ---- 頻道 ----
+
+  // 你的頻道登入帳號，也就是頻道網址 twitch.tv/ 後面那一段（不是中文顯示名稱）
+  "channel": "",
+
+  // ---- 翻譯服務 ----
+
+  // 使用哪一家："deepl"、"azure"、"google" 或 "local"（自己電腦上的模型，不用金鑰）。
+  // 前三家的金鑰要先填在 .env
+  "provider": "deepl",
+
+  // ---- 乾跑模式 ----
+
+  // true  = 只在終端機顯示「會貼什麼」，不會真的發言（仍會用掉翻譯額度）
+  // false = 真的在聊天室發言
+  // 乾跑時終端機會顯示觀眾名稱與譯文，請不要讓直播拍到。
+  "dryRun": true,
+
+  // ---- 用量與速度限制 ----
+
+  // 同一位觀眾翻譯一則後，要隔幾秒才會再翻他的訊息
+  "cooldownSeconds": 10,
+
+  // 整個頻道每分鐘最多翻幾則，可填 1 到 20（再多可能超過 Twitch 的發言限制）
+  "maxPerMinute": 10,
+
+  // DeepL 每月最多用幾個字元，達到就停止翻譯。每月 1 日（台灣時間）歸零
+  "monthlyCharLimit": 400000,
+
+  // Azure 每月最多用幾個字元。免費方案是每月 2000000，請留一些空間
+  "azureMonthlyCharLimit": 1800000,
+
+  // Google 每月最多用幾個字元。每月前 500000 免費，超過會直接收費，請不要設超過
+  "googleMonthlyCharLimit": 400000,
+
+  // ---- 管理指令（只有頻道主和管理員能用） ----
+
+  // 必須以 ! 開頭，而且三個不能一樣
+  "commands": {
+    "pause": "!tr pause",
+    "resume": "!tr resume",
+    "status": "!tr status"
+  },
+
+  // ---- 輸出格式 ----
+
+  // 每則翻譯最前面的固定文字，最多 20 字，不能以 / . ! @ 開頭
+  "prefix": "[翻譯]",
+
+  // ---- 哪些訊息要翻譯 ----
+
+  // 少於這個字數就不翻（先去掉表情、網址、@名稱再計算）
+  "minCharsEnglish": 4,
+  "minCharsJapanese": 4,
+
+  // 超過這個字數就整則不翻
+  "maxSourceChars": 200,
+
+  // 不翻譯這些機器人的訊息，填登入帳號，大小寫都可以
+  "ignoredBots": [
+    "nightbot",
+    "streamelements",
+    "streamlabs",
+    "moobot",
+    "fossabot",
+    "wizebot",
+    "sery_bot"
+  ],
+
+  // 7TV、BTTV、FFZ 等第三方表情的名稱，大小寫要完全相同。
+  // Twitch 會把它們當成普通文字，所以要列在這裡才會被忽略。
+  // Twitch 自己的表情會自動辨識，不用填。
+  "thirdPartyEmotes": [
+    "KEKW",
+    "OMEGALUL",
+    "LULW",
+    "PepeLaugh",
+    "monkaS",
+    "monkaW",
+    "Pog",
+    "POGGERS",
+    "PogU",
+    "Sadge",
+    "Copium",
+    "COPIUM",
+    "catJAM",
+    "EZ",
+    "Clap",
+    "AYAYA",
+    "ICANT",
+    "Aware",
+    "Clueless"
+  ]
+}

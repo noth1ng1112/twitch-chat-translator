@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>翻譯機器人設定</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>翻譯機器人設定</h1>
+  <p id="status" class="status">讀取中</p>
+  <p id="service-note" class="warning" role="status"></p>
+</header>
+
+<main>
+  <p id="load-error" class="notice error" role="alert" hidden></p>
+
+  <form id="config" novalidate hidden>
+    <section>
+      <h2>發言</h2>
+      <fieldset data-field="dryRun">
+        <legend>執行模式</legend>
+        <label class="choice"><input type="radio" name="dryRun" value="false"> 正式：在聊天室發言</label>
+        <label class="choice"><input type="radio" name="dryRun" value="true"> 乾跑：只在終端機顯示，不發言</label>
+        <p class="hint">乾跑仍會用掉翻譯額度。終端機會出現觀眾名稱與譯文，請勿讓直播拍到。</p>
+      </fieldset>
+      <div class="field" data-field="prefix">
+        <label for="prefix">翻譯前綴</label>
+        <input id="prefix" type="text" autocomplete="off">
+        <p class="hint">每則翻譯最前面的文字，最多 20 字，不能以 / . ! @ 開頭。</p>
+      </div>
+      <div class="field" data-field="channel">
+        <label for="channel">頻道帳號</label>
+        <input id="channel" type="text" autocomplete="off" spellcheck="false">
+        <p class="hint">twitch.tv/ 後面那一段。這一項要重新啟動機器人才會生效。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>翻譯服務</h2>
+      <fieldset data-field="provider">
+        <legend>使用哪一家</legend>
+        <label class="choice"><input type="radio" name="provider" value="deepl"> DeepL</label>
+        <label class="choice"><input type="radio" name="provider" value="azure"> Azure</label>
+        <label class="choice"><input type="radio" name="provider" value="google"> Google</label>
+        <label class="choice"><input type="radio" name="provider" value="local"> 本地模型（Qwen，在自己的電腦上翻譯，不收費）</label>
+        <p class="hint">DeepL、Azure、Google 的金鑰要先填在 .env，這個網頁看不到金鑰。本地模型不用金鑰，但需要 NVIDIA 顯示卡，而且 Ollama 要一起啟動。額度用完或故障時不會自動換到別家。</p>
+      </fieldset>
+      <div class="columns">
+        <div class="field" data-field="monthlyCharLimit">
+          <label for="monthlyCharLimit">DeepL 每月上限（字元）</label>
+          <input id="monthlyCharLimit" type="number" min="0" max="1000000000" step="1000">
+          <p class="hint">免費額度依你的帳號而定</p>
+          <p class="hint" data-used="deepl"></p>
+        </div>
+        <div class="field" data-field="azureMonthlyCharLimit">
+          <label for="azureMonthlyCharLimit">Azure 每月上限（字元）</label>
+          <input id="azureMonthlyCharLimit" type="number" min="0" max="1000000000" step="1000">
+          <p class="hint">每月 2,000,000 免費</p>
+          <p class="hint" data-used="azure"></p>
+        </div>
+        <div class="field" data-field="googleMonthlyCharLimit">
+          <label for="googleMonthlyCharLimit">Google 每月上限（字元）</label>
+          <input id="googleMonthlyCharLimit" type="number" min="0" max="1000000000" step="1000">
+          <p class="hint">每月 500,000 免費，超過會直接收費</p>
+          <p class="hint" data-used="google"></p>
+        </div>
+      </div>
+      <p class="hint">達到上限就停止翻譯，每月 1 日歸零。用量是這台電腦的紀錄。</p>
+    </section>
+
+    <section>
+      <h2>速度</h2>
+      <div class="columns">
+        <div class="field" data-field="cooldownSeconds">
+          <label for="cooldownSeconds">同一位觀眾的間隔（秒）</label>
+          <input id="cooldownSeconds" type="number" min="0" max="3600">
+          <p class="hint">0 到 3600</p>
+        </div>
+        <div class="field" data-field="maxPerMinute">
+          <label for="maxPerMinute">全頻道每分鐘上限（則）</label>
+          <input id="maxPerMinute" type="number" min="1" max="20">
+          <p class="hint">1 到 20</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>哪些訊息要翻譯</h2>
+      <div class="columns">
+        <div class="field" data-field="minCharsEnglish">
+          <label for="minCharsEnglish">英文最少字數</label>
+          <input id="minCharsEnglish" type="number" min="1" max="500">
+        </div>
+        <div class="field" data-field="minCharsJapanese">
+          <label for="minCharsJapanese">日文最少字數</label>
+          <input id="minCharsJapanese" type="number" min="1" max="500">
+        </div>
+        <div class="field" data-field="maxSourceChars">
+          <label for="maxSourceChars">最多字數</label>
+          <input id="maxSourceChars" type="number" min="1" max="500">
+        </div>
+      </div>
+      <p class="hint">字數會先去掉表情、網址與 @名稱再計算。</p>
+      <div class="columns two">
+        <div class="field" data-field="ignoredBots">
+          <label for="ignoredBots">不翻譯的機器人</label>
+          <textarea id="ignoredBots" rows="8" spellcheck="false"></textarea>
+          <p class="hint">一行一個登入帳號，不分大小寫。</p>
+        </div>
+        <div class="field" data-field="thirdPartyEmotes">
+          <label for="thirdPartyEmotes">第三方表情名稱</label>
+          <textarea id="thirdPartyEmotes" rows="8" spellcheck="false"></textarea>
+          <p class="hint">7TV、BTTV、FFZ 的表情，一行一個，大小寫要相同。Twitch 自己的表情不用填。</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>聊天室指令</h2>
+      <div class="columns" data-field="commands">
+        <div class="field">
+          <label for="pause">暫停翻譯</label>
+          <input id="pause" type="text" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="resume">恢復翻譯</label>
+          <input id="resume" type="text" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="statusCommand">查看狀態</label>
+          <input id="statusCommand" type="text" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <p class="hint">必須以 ! 開頭且不能重複，只有頻道主和管理員能用。</p>
+    </section>
+
+    <div class="savebar">
+      <p id="config-message" role="status"></p>
+      <button type="button" id="config-reset" class="secondary">放棄修改</button>
+      <button type="submit" id="config-save">儲存設定</button>
+    </div>
+  </form>
+
+  <section id="try" hidden>
+    <h2>試打</h2>
+    <p class="hint">用畫面上的設定判斷，包含還沒儲存的修改。不連網，也不花額度。</p>
+    <form id="try-form" class="row">
+      <label for="try-text" class="visually-hidden">要測試的句子</label>
+      <input id="try-text" type="text" maxlength="500" autocomplete="off" placeholder="輸入英文或日文">
+      <button type="submit">測試</button>
+    </form>
+    <p id="try-result" role="status"></p>
+  </section>
+
+  <section id="blocklist" hidden>
+    <h2>封鎖詞</h2>
+    <p class="hint">原文或譯文命中時不翻譯也不貼出。內容預設不顯示，直播時請勿打開。</p>
+    <button type="button" id="blocklist-toggle" class="secondary">顯示封鎖詞</button>
+    <div id="blocklist-editor" hidden>
+      <label for="blocklist-text" class="visually-hidden">封鎖詞清單</label>
+      <textarea id="blocklist-text" rows="16" spellcheck="false"></textarea>
+      <p class="hint">一行一個，# 開頭的行是說明。英文結尾加 * 代表以這些字母開頭都算。</p>
+      <div class="row end">
+        <p id="blocklist-message" role="status"></p>
+        <button type="button" id="blocklist-save">儲存封鎖詞</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="row end">
+      <button value="cancel" class="secondary" autofocus>取消</button>
+      <button value="ok" id="confirm-ok"></button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

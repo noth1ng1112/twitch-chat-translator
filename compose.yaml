@@ -1,0 +1,131 @@
+# Docker 啟動設定。啟動：docker compose up -d --build　停止：docker compose down
+# 請不要同時在本機執行 node src/index.js，否則會重複貼文。
+# 設定網頁也會一起啟動，所以不用再執行 node gui/server.js。
+services:
+  bot:
+    build: .
+    image: twitch-chat-translator
+    init: true
+    # 授權失效等問題不會自己好，所以不自動重啟；斷線重連由程式自己處理
+    restart: "no"
+    environment:
+      OLLAMA_URL: http://ollama:11434 # 選用本地模型時才會連
+
+    volumes:
+      # 金鑰以唯讀檔案掛載，不用環境變數，這樣 docker inspect 不會顯示金鑰
+      - type: bind
+        source: ./.env
+        target: /app/.env
+        read_only: true
+        bind:
+          create_host_path: false
+      # 掛載整個資料夾，修改後機器人會自動套用；機器人只能讀，不能改
+      - type: bind
+        source: ./settings
+        target: /app/settings
+        read_only: true
+        bind:
+          create_host_path: false
+      # token、用量與暫停狀態，和本機執行時共用
+      - type: bind
+        source: ./data
+        target: /app/data
+        bind:
+          create_host_path: false
+
+    # 縮小權限：除了 data 以外都不能寫入，也不能取得額外的系統權限
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 100
+
+    # 限制日誌大小，避免占滿硬碟
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
+
+  # 設定網頁：http://localhost:3100
+  gui:
+    build: .
+    image: twitch-chat-translator-gui
+    command: ["node", "gui/server.js"]
+    init: true
+    restart: "no"
+
+    # 開頭的 127.0.0.1 代表只有這台電腦連得到，請不要拿掉
+    ports:
+      - "127.0.0.1:3100:3100"
+    environment:
+      GUI_HOST: 0.0.0.0 # 容器內要這樣設，上面的 ports 才接得到
+
+    # 不掛載 .env，所以網頁拿不到金鑰
+    volumes:
+      - type: bind
+        source: ./settings
+        target: /app/settings
+        bind:
+          create_host_path: false
+      # 只用來顯示用量與暫停狀態
+      - type: bind
+        source: ./data
+        target: /app/data
+        read_only: true
+        bind:
+          create_host_path: false
+
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
+
+  # 本地翻譯模型，需要 NVIDIA 顯示卡。平常的啟動指令不會啟動它，要加上 --profile local：
+  # docker compose --profile local up -d --build　停止：docker compose --profile local down
+  ollama:
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    profiles: [local]
+    restart: "no"
+    # 沒有設定 ports，所以只有同一組容器連得到，家裡其他裝置連不到
+    environment:
+      OLLAMA_NO_CLOUD: "1" # 關閉雲端功能，文字不會離開這台電腦
+      OLLAMA_CONTEXT_LENGTH: "2048" # 聊天訊息很短，縮小可以省顯示卡記憶體
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama:/root/.ollama # 下載的模型
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
+
+  # 比較本地模型的譯文與速度：docker compose run --rm compare
+  # 不掛載 .env、設定與 token
+  compare:
+    build: .
+    image: twitch-chat-translator-compare
+    profiles: [compare]
+    command: ["node", "src/compare-local.js"]
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  ollama:

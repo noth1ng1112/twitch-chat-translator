@@ -1,0 +1,20 @@
+name: 提出建議或討論修改
+description: 新功能，或送 PR 之前的討論
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 想解決什麼問題
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 建議的做法
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: 參與
+      options:
+        - label: 討論後，我願意送 PR

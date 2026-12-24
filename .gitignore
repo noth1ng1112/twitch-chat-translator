@@ -1,0 +1,27 @@
+# 這份清單上的檔案永遠不會被存進 git。
+
+# 金鑰檔（.env* 也會擋住 .env.txt、.env - 複製 這類檔名）
+.env*
+*.env
+env*.txt
+*金鑰*
+# 範本不含真金鑰，可以保留
+!.env.example
+
+# 程式自動產生的資料：Twitch token、用量、暫停狀態
+data/
+tokens*
+
+# 每台電腦各自的設定，範本是 config.example.jsonc 與 blocklist.example.txt
+settings/
+
+# 備份與壓縮檔，裡面可能夾帶上面的機密
+*.bak
+*.zip
+*.7z
+*.rar
+
+# 日誌、套件、工具的個人設定
+*.log
+node_modules/
+.claude/

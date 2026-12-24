@@ -1,0 +1,36 @@
+name: 回報錯誤
+description: 程式沒有照預期運作
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **請先遮掉金鑰、token、觀眾名稱和聊天內容。** 不要上傳 `.env`、`data` 或 `settings`。
+        安全漏洞請改到「Security」分頁私下回報。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 發生什麼事
+      description: 包含原本預期的結果，以及看到的錯誤訊息。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 執行環境
+      placeholder: 例如 Windows 11、Docker、DeepL
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 確認
+      options:
+        - label: 我已經移除金鑰、token 和觀眾的個人資料
+          required: true
