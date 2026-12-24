@@ -1,12 +1,13 @@
 # twitch-chat-translator
 
-把 Twitch 聊天室的英文、日文訊息自動翻成繁體中文，並由機器人帳號貼回聊天室。
+把 Twitch 聊天室的外語訊息自動翻成繁體中文，並由機器人帳號貼回聊天室。預設只翻英文和日文，可以改成所有外語。
 
-> A self-hosted Twitch chat bot that translates English and Japanese messages into Traditional Chinese, using DeepL, Azure, Google, or a local model through Ollama. The interface and documentation are in Traditional Chinese.
+> A self-hosted Twitch chat bot that translates English and Japanese messages (or, optionally, all other languages) into Traditional Chinese, using DeepL, Azure, Google, or a local model through Ollama. The interface and documentation are in Traditional Chinese.
 
 ## 功能
 
 - 翻譯服務可選 DeepL、Azure、Google，或自己電腦上的本地模型。
+- 翻譯範圍可選「只翻英文和日文」或「所有外語」。中文一律不翻；本地模型只支援[其中 13 種語言](操作手冊.md#選擇翻譯範圍)。
 - 附設定網頁，只有執行機器人的那台電腦連得到；存檔後幾秒內自動套用。
 - 有封鎖詞、同一觀眾的冷卻時間、每分鐘則數與每月字元上限。
 - 會略過指令、表情、網址和其他機器人的訊息。
