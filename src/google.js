@@ -27,11 +27,11 @@ function kindOf(status, data) {
   return 'request';
 }
 
-// 平常不指定來源語言，讓 Google 自己判定；from 是已經確定的來源語言。format 用 text，否則譯文的符號會變成 &#39; 之類的代碼。
-export async function translate(text, { key, from, fetchImpl }) {
+// 平常不指定來源語言，讓 Google 自己判定；from 是已經確定的來源語言，to 是要翻成的語言。format 用 text，否則譯文的符號會變成 &#39; 之類的代碼。
+export async function translate(text, { key, from, to = 'zh-TW', fetchImpl }) {
   const { data } = await requestJson(URL_TRANSLATE, {
     headers: { 'X-Goog-Api-Key': key },
-    body: { q: [text], target: 'zh-TW', format: 'text', ...(from && { source: from }) },
+    body: { q: [text], target: to, format: 'text', ...(from && { source: from }) },
     fail,
     kindOf,
     fetchImpl,

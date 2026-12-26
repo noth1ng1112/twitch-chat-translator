@@ -46,7 +46,7 @@ legend, .field label { display: block; padding: 0; margin-bottom: 4px; font-weig
 .columns.two { grid-template-columns: repeat(2, 1fr); margin-top: 16px; }
 .columns > .problem { grid-column: 1 / -1; }
 
-input[type="text"], input[type="number"], textarea {
+input[type="text"], input[type="number"], textarea, select {
   width: 100%;
   padding: 8px 10px;
   background: var(--page);
@@ -83,6 +83,7 @@ button:disabled { opacity: .45; cursor: default; }
 .row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
 .row > p, .savebar > p { flex: 1; min-width: 0; }
 .row > input { flex: 1; min-width: 0; }
+.row > select { flex: none; width: auto; }
 .end { justify-content: flex-end; }
 #try-result { margin-top: 10px; overflow-wrap: anywhere; }
 #blocklist-toggle { margin-top: 12px; }

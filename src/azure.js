@@ -3,7 +3,7 @@ import { TranslateError } from './translate-error.js';
 import { requestJson } from './translate-request.js';
 
 const URL_TRANSLATE =
-  'https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=zh-Hant&textType=plain';
+  'https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&textType=plain';
 const QUOTA_CODE = 403001; // 免費額度用完
 
 const MESSAGES = {
@@ -26,9 +26,9 @@ function kindOf(status, data) {
   return 'request';
 }
 
-// 平常不指定來源語言，讓 Azure 自己判定；from 是已經確定的來源語言。region 只有非 Global 的資源才需要。
-export async function translate(text, { key, region, from, fetchImpl }) {
-  const { data, headers } = await requestJson(URL_TRANSLATE + (from ? `&from=${from}` : ''), {
+// 平常不指定來源語言，讓 Azure 自己判定；from 是已經確定的來源語言，to 是要翻成的語言。region 只有非 Global 的資源才需要。
+export async function translate(text, { key, region, from, to = 'zh-Hant', fetchImpl }) {
+  const { data, headers } = await requestJson(`${URL_TRANSLATE}&to=${to}${from ? `&from=${from}` : ''}`, {
     headers: {
       'Ocp-Apim-Subscription-Key': key,
       ...(region && { 'Ocp-Apim-Subscription-Region': region }),

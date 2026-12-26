@@ -1,5 +1,5 @@
 // 處理每一則聊天訊息：管理指令、過濾、限速、翻譯、貼出。
-import { SKIP_REASONS } from './filter.js';
+import { createStreamerFilter, SKIP_REASONS } from './filter.js';
 import { isLocalLanguage } from './languages.js';
 import { limitFrom } from './translators.js';
 import { cleanTranslation, formatOutput } from './output.js';
@@ -15,7 +15,6 @@ const CHINESE = /^(?:ZH|YUE|LZH|WUU|UND)\b/;
 
 const REASONS = {
   ...SKIP_REASONS,
-  self: '頻道主自己的訊息',
   paused: '翻譯已暫停',
   repeated: '與上一則重複',
   cooldown: '這位觀眾還在冷卻時間內',
@@ -27,7 +26,7 @@ const REASONS = {
   loading: '本地模型還沒準備好',
   simplified: '譯文混到簡體字',
   nothing: '清理後沒有內容',
-  name: '觀眾名稱命中封鎖詞',
+  name: '名稱命中封鎖詞',
 };
 
 export function createBot({
@@ -46,6 +45,7 @@ export function createBot({
   const readCommands = () =>
     new Map(Object.entries(config.commands).map(([name, text]) => [text.trim().toLowerCase(), name]));
   let commands = readCommands();
+  let streamerFilter = createStreamerFilter(config, isBlocked);
   // 每家翻譯服務各自的狀況。quotaExhausted：對方明確回報額度用完
   const conditions = new Map();
   const conditionOf = (id) => {
@@ -117,10 +117,11 @@ export function createBot({
     const original = event.message?.text ?? '';
     const command = commands.get(collapseSpaces(removeInvisible(original)).toLowerCase());
     if (command && canManage(event)) return runCommand(command);
-    if (event.chatter_user_id === broadcasterId) return skip('self');
     if (state.paused) return skip('paused');
 
-    const decision = filter({
+    // 頻道主打的中文翻成外語，其他人的外語翻成中文
+    const isStreamer = event.chatter_user_id === broadcasterId;
+    const decision = (isStreamer ? streamerFilter : filter)({
       login: event.chatter_user_login,
       text: original,
       fragments: event.message?.fragments,
@@ -131,10 +132,15 @@ export function createBot({
     if (isBlocked(name) || isBlocked(event.chatter_user_login ?? '')) return skip('name');
 
     const { text } = decision;
-    if (text === lastSource) return skip('repeated');
-    const limited = limiter.check(event.chatter_user_id);
+    const target = isStreamer ? config.streamerLanguage : 'zh';
+    const source = `${target}:${text}`; // 換了語言再打同一句，不算重複
+    // 頻道主特地用指令再打一次，代表真的要再翻一次
+    if (source === lastSource && !decision.explicit) return skip('repeated');
+    const limitedId = isStreamer ? null : event.chatter_user_id;
+    const limited = limiter.check(limitedId);
     if (limited) return skip(limited);
-    if (translator.id === 'local' && !isLocalLanguage(decision.identified, config.languages)) return skip('unsupported');
+    if (isStreamer && !translator.translateChinese) return skip('localStreamer');
+    if (!isStreamer && translator.id === 'local' && !isLocalLanguage(decision.identified, config.languages)) return skip('unsupported');
     const service = translator; // 等待翻譯時可能換成別家，所以先記住是誰翻的
     const condition = conditionOf(service.id);
     if (now() < condition.restUntil) return skip('resting');
@@ -144,12 +150,14 @@ export function createBot({
 
     // 到這裡都沒有等待，所以同時湧入的訊息也不會繞過限制
     state.spend(length);
-    limiter.record(event.chatter_user_id);
-    lastSource = text;
+    limiter.record(limitedId);
+    lastSource = source;
 
     let result;
     try {
-      result = await service.translate(text, decision.identified, decision.kanjiOnly);
+      result = await (isStreamer
+        ? service.translateChinese(text, target)
+        : service.translate(text, decision.identified, decision.kanjiOnly));
     } catch (error) {
       if (error instanceof TranslateError) return handleTranslateError(error, service);
       throw error;
@@ -157,12 +165,12 @@ export function createBot({
     if (result.billedCharacters > length) state.spend(result.billedCharacters - length, service.id);
 
     const translation = cleanTranslation(result.text);
-    if (!isWanted(result.sourceLang)) return skip('language');
+    if (!isStreamer && !isWanted(result.sourceLang)) return skip('language');
     if (state.paused) return skip('paused'); // 等待翻譯時可能被暫停
     if (isBlocked(translation)) return skip('blocked');
     if (result.simplified?.length) return skip('simplified');
     if (translation === text) return skip('same');
-    if (translation === lastTranslation) return skip('repeated');
+    if (translation === lastTranslation && !decision.explicit) return skip('repeated');
     const message = formatOutput(name, translation, config.prefix);
     if (!message) return skip('nothing');
     // 對真正要貼出的內容做最後一次檢查（前綴是你自己設定的，不檢查）
@@ -170,7 +178,8 @@ export function createBot({
 
     lastTranslation = translation;
     if (await post(message, () => state.paused)) {
-      log(`[翻譯] ${LANGUAGE_NAMES[result.sourceLang] ?? '其他外語'} 1 則，本月已用 ${state.describeUsage()}`);
+      const kind = isStreamer ? '頻道主的話' : (LANGUAGE_NAMES[result.sourceLang] ?? '其他外語');
+      log(`[翻譯] ${kind} 1 則，本月已用 ${state.describeUsage()}`);
     }
   }
 
@@ -189,6 +198,7 @@ export function createBot({
     updateSettings(next) {
       ({ config, filter, isBlocked, translator = translator } = next);
       commands = readCommands();
+      streamerFilter = createStreamerFilter(config, isBlocked);
       limiter.update(config);
       state.use(translator.id, limitFrom(config, translator));
       refreshQuotaNotice(translator.id);

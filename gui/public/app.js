@@ -11,7 +11,8 @@ const LOCAL_MODEL_NOTES = {
   idle: '本地模型連不上或載入失敗，目前不會翻譯。請確認 Ollama 已啟動、模型已下載，有新留言時會自動再試。',
 };
 const GOOGLE_FREE = 500_000;
-const CHOICES = ['provider', 'languages'];
+const CHOICES = ['provider', 'languages', 'streamerMode', 'streamerLanguage'];
+const TARGETS = { en: '英文', ja: '日文', ko: '韓文' };
 const LISTS = ['ignoredBots', 'thirdPartyEmotes'];
 const COMMANDS = { pause: 'pause', resume: 'resume', status: 'statusCommand' };
 
@@ -54,6 +55,7 @@ function readForm() {
     channel: $('channel').value.trim(),
     dryRun: document.querySelector('[name="dryRun"]:checked')?.value === 'true',
     prefix: $('prefix').value,
+    streamerCommand: $('streamerCommand').value.trim(),
     commands: Object.fromEntries(Object.entries(COMMANDS).map(([name, id]) => [name, $(id).value])),
   };
   if (!document.querySelector('[name="dryRun"]:checked')) values.dryRun = null;
@@ -66,6 +68,7 @@ function readForm() {
 function fillForm(values) {
   $('channel').value = values.channel ?? '';
   $('prefix').value = values.prefix ?? '';
+  $('streamerCommand').value = values.streamerCommand ?? '';
   for (const radio of document.querySelectorAll('[name="dryRun"]')) radio.checked = radio.value === String(values.dryRun);
   for (const name of CHOICES) {
     for (const radio of document.querySelectorAll(`[name="${name}"]`)) radio.checked = radio.value === values[name];
@@ -110,6 +113,7 @@ function findWarnings(values) {
   const service = SERVICES[values.provider];
   if (service && values[service.limit] === 0) warnings.push(`${service.name} 的每月上限是 0，所有訊息都不會翻譯。`);
   if (values.googleMonthlyCharLimit > GOOGLE_FREE) warnings.push('Google 的上限超過每月 500,000 字元的免費額度，超過的部分會直接收費。');
+  if (values.provider === 'local' && values.streamerMode !== 'off') warnings.push('本地模型還不能翻譯頻道主的話，你打的字不會翻譯。');
   if (saved.values.dryRun !== false && values.dryRun === false) warnings.push('將從乾跑切換到正式模式，執行中的機器人幾秒後就會開始在聊天室發言。');
   return warnings;
 }
@@ -219,11 +223,12 @@ $('try-form').addEventListener('submit', async (event) => {
       values: readForm(),
       blocklist: blocklist && $('blocklist-text').value,
       text: $('try-text').value,
+      speaker: $('try-speaker').value,
     });
     show(
       output,
       result.translate
-        ? `會翻譯（${describeLanguage(result.language)}），送出的文字：${result.text}`
+        ? `會翻譯（${result.target ? `翻成${TARGETS[result.target]}` : describeLanguage(result.language)}），送出的文字：${result.text}`
         : `不會翻譯：${result.reason}`,
     );
   } catch (error) {

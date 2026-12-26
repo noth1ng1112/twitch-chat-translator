@@ -12,6 +12,7 @@ const FIELDS = [
   'channel', 'provider', 'languages', 'dryRun', 'cooldownSeconds', 'maxPerMinute',
   'monthlyCharLimit', 'azureMonthlyCharLimit', 'googleMonthlyCharLimit', 'commands', 'prefix',
   'minCharsEnglish', 'minCharsJapanese', 'maxSourceChars', 'ignoredBots', 'thirdPartyEmotes',
+  'streamerMode', 'streamerLanguage', 'streamerCommand',
 ];
 
 // 舊的設定檔可能沒有這些項目，第一次存檔時會連同說明補上
@@ -20,6 +21,9 @@ const ADDABLE = {
   languages: '要翻譯的語言："en-ja" 只翻英文和日文，"all" 翻中文以外的所有語言（本地模型只支援其中一部分）',
   azureMonthlyCharLimit: 'Azure 每月最多用幾個字元。免費方案是每月 2000000，請留一些空間',
   googleMonthlyCharLimit: 'Google 每月最多用幾個字元。每月前 500000 免費，超過會直接收費，請不要設超過',
+  streamerMode: '頻道主打的中文要不要翻成外語："off" 不翻，"command" 只翻指令開頭的，"all" 每句都翻',
+  streamerLanguage: '頻道主的話要翻成："en" 英文、"ja" 日文、"ko" 韓文',
+  streamerCommand: '頻道主的翻譯指令，以 ! 開頭，中間不能有空格',
 };
 
 // field：出錯的欄位名稱；status：要回給瀏覽器的 HTTP 代碼
@@ -44,7 +48,9 @@ const versionOf = (text) => createHash('sha256').update(text).digest('hex');
 function pickValues(input) {
   if (input === null || typeof input !== 'object') throw new RequestError('送出的內容格式不正確。');
   const values = Object.fromEntries(FIELDS.map((name) => [name, input[name] ?? null]));
-  const { commands } = values;
+  const { commands, streamerCommand } = values;
+  // 用中文輸入法打的全形「！」也接受
+  if (typeof streamerCommand === 'string') values.streamerCommand = streamerCommand.normalize('NFKC').trim();
   values.commands = Object.fromEntries(
     ['pause', 'resume', 'status'].map((name) => {
       const text = commands?.[name];

@@ -11,8 +11,20 @@ export const SETTINGS_DIR = fileURLToPath(new URL('../settings/', import.meta.ur
 // 要翻譯哪些語言：只有英文和日文，或中文以外的所有語言
 const LANGUAGE_SCOPES = ['en-ja', 'all'];
 
+// 頻道主自己打的中文：不翻、只翻指令開頭的、每句都翻；以及要翻成哪種語言
+const STREAMER_MODES = ['off', 'command', 'all'];
+const STREAMER_LANGUAGES = ['en', 'ja', 'ko'];
+
 // 後來才增加的項目。舊的設定檔沒有寫時使用這些值，所以舊檔案不用修改。
-export const DEFAULTS = { provider: 'deepl', languages: 'en-ja', azureMonthlyCharLimit: 1_800_000, googleMonthlyCharLimit: 400_000 };
+export const DEFAULTS = {
+  provider: 'deepl',
+  languages: 'en-ja',
+  azureMonthlyCharLimit: 1_800_000,
+  googleMonthlyCharLimit: 400_000,
+  streamerMode: 'off',
+  streamerLanguage: 'en',
+  streamerCommand: '!t',
+};
 
 const EXAMPLES = { 'config.jsonc': 'config.example.jsonc', 'blocklist.txt': 'blocklist.example.txt' };
 
@@ -90,6 +102,23 @@ export function validateConfig(input) {
     new Set(commands.map((command) => command.trim().toLowerCase())).size !== 3
   ) {
     throw new SetupError('config.jsonc 的 commands 要有 pause、resume、status，都以 ! 開頭且不能重複。');
+  }
+  if (!STREAMER_MODES.includes(config.streamerMode)) {
+    throw new SetupError('config.jsonc 的 streamerMode 只能填 "off"、"command" 或 "all"。');
+  }
+  if (!STREAMER_LANGUAGES.includes(config.streamerLanguage)) {
+    throw new SetupError('config.jsonc 的 streamerLanguage 只能填 "en"、"ja" 或 "ko"。');
+  }
+  const { streamerCommand } = config;
+  if (typeof streamerCommand !== 'string' || !/^![^\s!]{1,19}$/u.test(streamerCommand)) {
+    throw new SetupError('config.jsonc 的 streamerCommand 必須以 ! 開頭，中間沒有空格，最多 20 個字。');
+  }
+  // 沒有開啟時不檢查，否則已經把 !t 用在別的指令的舊設定檔會無法啟動
+  if (
+    config.streamerMode !== 'off' &&
+    commands.some((command) => command.trim().toLowerCase() === streamerCommand.toLowerCase())
+  ) {
+    throw new SetupError('config.jsonc 的 streamerCommand 不能和暫停、恢復、查看狀態的指令相同。');
   }
   requireNames(config, 'ignoredBots');
   requireNames(config, 'thirdPartyEmotes');

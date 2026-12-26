@@ -7,6 +7,8 @@ import { createLocalModel } from './local-model.js';
 
 // 雲端服務平常自己判定語言，只用漢字寫的日文才需要告訴它
 const fromOf = (kanjiOnly) => (kanjiOnly ? 'ja' : undefined);
+// DeepL 翻成英文時要指定是美式或英式
+const DEEPL_TARGETS = { en: 'EN-US', ja: 'JA', ko: 'KO' };
 
 // limitKey：config.jsonc 裡，這一家的每月用量上限是哪一項；null 代表不限
 const SERVICES = {
@@ -17,6 +19,7 @@ const SERVICES = {
       const key = requireSecret('DEEPL_API_KEY');
       return {
         translate: (text, language, kanjiOnly) => deepl.translate(text, { key, from: fromOf(kanjiOnly) }),
+        translateChinese: (text, to) => deepl.translate(text, { key, from: 'zh', to: DEEPL_TARGETS[to] }),
         getUsage: () => deepl.getUsage({ key }),
       };
     },
@@ -27,7 +30,10 @@ const SERVICES = {
     connect() {
       const key = requireSecret('AZURE_TRANSLATOR_KEY');
       const region = readRegion('AZURE_TRANSLATOR_REGION');
-      return { translate: (text, language, kanjiOnly) => azure.translate(text, { key, region, from: fromOf(kanjiOnly) }) };
+      return {
+        translate: (text, language, kanjiOnly) => azure.translate(text, { key, region, from: fromOf(kanjiOnly) }),
+        translateChinese: (text, to) => azure.translate(text, { key, region, from: 'zh-Hant', to }),
+      };
     },
   },
   google: {
@@ -35,7 +41,10 @@ const SERVICES = {
     limitKey: 'googleMonthlyCharLimit',
     connect() {
       const key = requireSecret('GOOGLE_TRANSLATE_KEY');
-      return { translate: (text, language, kanjiOnly) => google.translate(text, { key, from: fromOf(kanjiOnly) }) };
+      return {
+        translate: (text, language, kanjiOnly) => google.translate(text, { key, from: fromOf(kanjiOnly) }),
+        translateChinese: (text, to) => google.translate(text, { key, from: 'zh-TW', to }),
+      };
     },
   },
   local: {
@@ -48,6 +57,7 @@ const SERVICES = {
 export const SERVICE_IDS = Object.keys(SERVICES);
 
 // translate：(文字, 猜測的語言代碼（只有本地模型會用）, 是不是只用漢字寫的日文) => { text, sourceLang, billedCharacters }，sourceLang 英文是 EN、日文是 JA
+// translateChinese：(頻道主打的中文, 'en'、'ja' 或 'ko') => 同上；還不支援的服務沒有這一項
 // getUsage：() => { used, limit }，查不到帳號總用量的服務沒有這一項，只能靠本機紀錄
 // simplified：譯文裡的簡體字，只有本地模型會檢查
 // hooks：{ log, onState }，只有本地模型會用到

@@ -125,6 +125,29 @@
     </section>
 
     <section>
+      <h2>翻譯頻道主的話</h2>
+      <fieldset data-field="streamerMode">
+        <legend>把你打的中文翻成外語</legend>
+        <label class="choice"><input type="radio" name="streamerMode" value="off"> 關閉</label>
+        <label class="choice"><input type="radio" name="streamerMode" value="command"> 只翻指令開頭的</label>
+        <label class="choice"><input type="radio" name="streamerMode" value="all"> 每句中文都翻</label>
+        <p class="hint">「每句都翻」會比較洗版，也較花額度，並和觀眾的翻譯共用每分鐘上限。用指令開頭時，太短的句子也會翻。目前本地模型還不能用這個功能。</p>
+      </fieldset>
+      <fieldset data-field="streamerLanguage">
+        <legend>翻成哪種語言</legend>
+        <label class="choice"><input type="radio" name="streamerLanguage" value="en"> 英文</label>
+        <label class="choice"><input type="radio" name="streamerLanguage" value="ja"> 日文</label>
+        <label class="choice"><input type="radio" name="streamerLanguage" value="ko"> 韓文</label>
+        <p class="hint">只影響你打的字。觀眾的外語仍然翻成繁體中文。</p>
+      </fieldset>
+      <div class="field" data-field="streamerCommand">
+        <label for="streamerCommand">翻譯指令</label>
+        <input id="streamerCommand" type="text" autocomplete="off" spellcheck="false">
+        <p class="hint">例如「!t 大家晚安」。以 ! 開頭，中間不能有空格，只有頻道主能用。如果別的機器人也有同名的指令，請換一個。</p>
+      </div>
+    </section>
+
+    <section>
       <h2>聊天室指令</h2>
       <div class="columns" data-field="commands">
         <div class="field">
@@ -154,6 +177,11 @@
     <h2>試打</h2>
     <p class="hint">用畫面上的設定判斷，包含還沒儲存的修改。不連網，也不花額度。</p>
     <form id="try-form" class="row">
+      <label for="try-speaker" class="visually-hidden">是誰打的</label>
+      <select id="try-speaker">
+        <option value="viewer">觀眾</option>
+        <option value="streamer">頻道主</option>
+      </select>
       <label for="try-text" class="visually-hidden">要測試的句子</label>
       <input id="try-text" type="text" maxlength="500" autocomplete="off" placeholder="輸入一句話">
       <button type="submit">測試</button>

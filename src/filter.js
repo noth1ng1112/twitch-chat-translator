@@ -21,6 +21,10 @@ export const SKIP_REASONS = {
   noise: '重複的笑聲或字母',
   short: '字數太少',
   long: '字數太多',
+  self: '頻道主自己的訊息',
+  noCommand: '頻道主的話沒有用翻譯指令開頭',
+  notChinese: '頻道主打的不是中文',
+  localStreamer: '本地模型還不能翻譯頻道主的話',
 };
 
 const count = (text, pattern) => (text.match(pattern) ?? []).length;
@@ -67,11 +71,24 @@ function textFromFragments(message) {
   return message.fragments.map((part) => (part.type === 'text' ? part.text : ' ')).join('');
 }
 
+const skip = (reason) => ({ translate: false, reason });
+
+// 去識別：移除網址、郵件、電話與 @名稱，再送去翻譯；表情也一併移除
+function createCleaner(config) {
+  const emotes = new Set(config.thirdPartyEmotes.map((name) => name.trim()));
+  return (message) => {
+    const text = removeLinks(removeInvisible(unifyWidth(textFromFragments(message))));
+    return collapseSpaces(removeEmoji(removeMentions(removePhones(text))))
+      .split(' ')
+      .filter((word) => !emotes.has(word))
+      .join(' ');
+  };
+}
+
 export function createFilter(config, isBlocked) {
   const bots = new Set(config.ignoredBots.map((name) => name.trim().toLowerCase()));
-  const emotes = new Set(config.thirdPartyEmotes.map((name) => name.trim()));
+  const clean = createCleaner(config);
   const allLanguages = config.languages === 'all';
-  const skip = (reason) => ({ translate: false, reason });
 
   // message: { login, text, fragments }
   return (message) => {
@@ -79,14 +96,7 @@ export function createFilter(config, isBlocked) {
     if (removeInvisible(message.text).trimStart().startsWith('!')) return skip('command');
     if (isBlocked(message.text)) return skip('blocked');
 
-    // 去識別：移除網址、郵件、電話與 @名稱，再送去翻譯
-    let text = removeLinks(removeInvisible(unifyWidth(textFromFragments(message))));
-    text = removeEmoji(removeMentions(removePhones(text)));
-    text = collapseSpaces(text)
-      .split(' ')
-      .filter((word) => !emotes.has(word))
-      .join(' ');
-
+    const text = clean(message);
     if (text.startsWith('!')) return skip('command'); // 例如「@某人 !指令」
     // 清理後再查一次，避免用表情、@名稱或網址把封鎖詞隔開
     if (isBlocked(text)) return skip('blocked');
@@ -119,5 +129,38 @@ export function createFilter(config, isBlocked) {
       text,
       kanjiOnly: language === 'ja' && !hasStrongKana(text),
     };
+  };
+}
+
+// 決定頻道主打的中文要不要翻成外語。explicit：有用指令開頭，代表是特地要翻的，所以條件比較寬
+export function createStreamerFilter(config, isBlocked) {
+  const clean = createCleaner(config);
+  const command = config.streamerCommand.normalize('NFKC').toLowerCase();
+  // 「!t大家好」也算；但英文字母、數字結尾的指令後面不能再接英數，否則 !title 也會被當成 !t
+  const boundary = /\w$/.test(command) ? /^(?!\w)/ : /^(?:\s|$)/;
+
+  return (message) => {
+    if (config.streamerMode === 'off') return skip('self');
+    if (isBlocked(message.text)) return skip('blocked');
+
+    // 清理時會把全形的「！」換成半形，用中文輸入法打指令也認得
+    let text = clean(message);
+    const explicit = text.toLowerCase().startsWith(command) && boundary.test(text.slice(command.length));
+    if (explicit) text = text.slice(command.length).trim();
+    if (text.startsWith('!')) return skip('command');
+    if (!explicit && config.streamerMode === 'command') return skip('noCommand');
+    if (isBlocked(text)) return skip('blocked');
+    if (!/\p{L}/u.test(text)) return skip('empty');
+
+    const han = text.match(/\p{Script=Han}/gu) ?? [];
+    if (han.length === 0 || hasStrongKana(text)) return skip('notChinese');
+    const length = [...text].length;
+    if (length > config.maxSourceChars) return skip('long');
+    if (!explicit) {
+      if (han.length < count(text, /[a-z]+(?:['’][a-z]+)*/gi)) return skip('notChinese');
+      if (han.length < 2) return skip('short');
+      if (new Set(text.match(/\p{L}/gu)).size === 1) return skip('noise'); // 哈哈哈哈
+    }
+    return { translate: true, explicit, text };
   };
 }

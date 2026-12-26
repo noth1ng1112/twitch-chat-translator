@@ -81,7 +81,7 @@ test('網頁：設定有錯時指出欄位，而且不寫檔', withServer(async 
   const { version, values } = await get('/api/config');
   for (const [field, value] of [
     ['cooldownSeconds', null], ['maxPerMinute', 21], ['minCharsEnglish', 1.5], ['minCharsJapanese', '4'],
-    ['maxSourceChars', 0], ['monthlyCharLimit', -1], ['azureMonthlyCharLimit', null], ['googleMonthlyCharLimit', 1.5], ['provider', 'x'], ['provider', null], ['languages', 'x'], ['languages', null], ['prefix', '/ban'], ['prefix', 'a\nb'], ['channel', '中文'],
+    ['maxSourceChars', 0], ['monthlyCharLimit', -1], ['azureMonthlyCharLimit', null], ['googleMonthlyCharLimit', 1.5], ['provider', 'x'], ['provider', null], ['languages', 'x'], ['languages', null], ['streamerMode', 'x'], ['streamerLanguage', 'zh'], ['streamerCommand', 't'], ['streamerCommand', '!a b'], ['prefix', '/ban'], ['prefix', 'a\nb'], ['channel', '中文'],
     ['dryRun', 'false'], ['ignoredBots', 'x'], ['thirdPartyEmotes', ['']], ['commands', { pause: '!a', resume: '!A', status: '!b' }],
   ]) {
     const result = await post('/api/config', { version, values: { ...values, [field]: value } });
@@ -173,4 +173,22 @@ test('網頁安全：拒絕其他網站的操作、偽造的主機名稱與其�
   const page = await fetch(base);
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+}));
+
+test('網頁：頻道主的話可以試打與存檔，全形的指令會換成半形', withServer(async ({ get, post, file }) => {
+  const { version, values } = await get('/api/config');
+  assert.equal(values.streamerMode, 'off');
+  const on = { ...values, streamerMode: 'command', streamerLanguage: 'ja', streamerCommand: '！翻' };
+  const attempt = async (changes, text) => {
+    const { status, ...result } = await post('/api/try', { values: { ...on, ...changes }, text, speaker: 'streamer' });
+    return result;
+  };
+  assert.deepEqual(await attempt({}, '!翻 大家晚安'), { translate: true, target: 'ja', text: '大家晚安' });
+  assert.equal((await attempt({}, '大家晚安')).translate, false);
+  assert.match((await attempt({ provider: 'local' }, '!翻 大家晚安')).reason, /本地模型/);
+  const saved = await post('/api/config', { version, values: on });
+  assert.equal(saved.values.streamerCommand, '!翻');
+  assert.match(file('config.jsonc'), /"streamerCommand": "!翻"/);
+  const clash = await post('/api/config', { version: saved.version, values: { ...on, commands: { ...on.commands, status: '!翻' } } });
+  assert.deepEqual([clash.status, clash.field], [400, 'streamerCommand']);
 }));

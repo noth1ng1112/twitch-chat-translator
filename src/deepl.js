@@ -41,13 +41,13 @@ async function call(path, { key, body, fetchImpl }) {
 }
 
 // 平常不指定來源語言，讓 DeepL 自己判定，之後才能濾掉不是英文或日文的訊息。
-// from：已經確定的來源語言（例：'ja'），只有 DeepL 容易猜錯時才指定。
-export async function translate(text, { from, ...options }) {
+// from：已經確定的來源語言（例：'ja'），只有 DeepL 容易猜錯時才指定。to：要翻成的語言。
+export async function translate(text, { from, to = 'ZH-HANT', ...options }) {
   const data = await call('/v2/translate', {
     ...options,
     body: {
       text: [text],
-      target_lang: 'ZH-HANT',
+      target_lang: to,
       show_billed_characters: true,
       ...(from && { source_lang: from.toUpperCase() }),
     },

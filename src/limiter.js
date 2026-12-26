@@ -19,7 +19,7 @@ export class RateLimiter {
     this.#maxPerMinute = maxPerMinute;
   }
 
-  // 可以翻譯時回傳 null，否則回傳原因
+  // 可以翻譯時回傳 null，否則回傳原因。userId 是 null 時（頻道主）不受冷卻限制，只算每分鐘的則數
   check(userId) {
     const now = this.#now();
     this.#recent = this.#recent.filter((time) => now - time < MINUTE);
@@ -33,7 +33,7 @@ export class RateLimiter {
 
   record(userId) {
     const now = this.#now();
-    this.#lastByUser.set(userId, now);
+    if (userId !== null) this.#lastByUser.set(userId, now);
     this.#recent.push(now);
   }
 }

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { parseBlocklist, SETTINGS_DIR } from '../src/config.js';
-import { createFilter, SKIP_REASONS } from '../src/filter.js';
+import { createFilter, createStreamerFilter, SKIP_REASONS } from '../src/filter.js';
 import { DATA_DIR, readJson } from '../src/json-file.js';
 import { isLocalLanguage } from '../src/languages.js';
 import { monthOf } from '../src/state.js';
@@ -79,11 +79,18 @@ export function createGuiServer({ directory, dataDirectory }) {
     'POST /api/config': (body) => files.saveConfig(body),
     'POST /api/blocklist': (body) => files.saveBlocklist(body),
     // 用畫面上還沒儲存的設定試打；blocklist 沒送來就用已存檔的
-    'POST /api/try': ({ values, blocklist, text }) => {
+    'POST /api/try': ({ values, blocklist, text, speaker }) => {
       if (typeof text !== 'string' || !text.trim()) throw new RequestError('請先輸入一句話。');
       if ([...text].length > MAX_TRY_LENGTH) throw new RequestError(`最多 ${MAX_TRY_LENGTH} 個字。`);
       const words = parseBlocklist(typeof blocklist === 'string' ? blocklist : files.readBlocklist().text);
       const config = checkValues(values, { needsChannel: false });
+      if (speaker === 'streamer') {
+        const { translate, reason, text: cleaned } = createStreamerFilter(config, createBlocklist(words))({ text });
+        if (!translate) return { translate, reason: SKIP_REASONS[reason] };
+        return config.provider === 'local'
+          ? { translate: false, reason: SKIP_REASONS.localStreamer }
+          : { translate, target: config.streamerLanguage, text: cleaned };
+      }
       const result = createFilter(config, createBlocklist(words))({ login: 'viewer', text });
       if (result.translate && config.provider === 'local' && !isLocalLanguage(result.identified, config.languages)) {
         return { translate: false, reason: SKIP_REASONS.unsupported };
